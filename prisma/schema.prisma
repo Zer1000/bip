@@ -1,0 +1,233 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String            @id @default(cuid())
+  email        String            @unique
+  name         String
+  passwordHash String
+  avatarColor  String            @default("#6366f1")
+  createdAt    DateTime          @default(now())
+  memberships  WorkspaceMember[]
+}
+
+model Workspace {
+  id        String            @id @default(cuid())
+  name      String
+  slug      String            @unique
+  createdAt DateTime          @default(now())
+  members   WorkspaceMember[]
+  invites   WorkspaceInvite[]
+  projects  Project[]
+  channels  Channel[]
+  creatives Creative[]
+  syncLogs  SyncLog[]
+}
+
+model WorkspaceMember {
+  id          String    @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String    @default("OWNER") // OWNER | ADMIN | EDITOR | ANALYST
+  joinedAt    DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+}
+
+model WorkspaceInvite {
+  id          String    @id @default(cuid())
+  workspaceId String
+  email       String
+  role        String    @default("ANALYST")
+  token       String    @unique
+  status      String    @default("PENDING") // PENDING | ACCEPTED | REVOKED
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+}
+
+model Project {
+  id          String     @id @default(cuid())
+  workspaceId String
+  name        String
+  niche       String
+  offerName   String     @default("")
+  offerUrl    String     @default("")
+  color       String     @default("#8b5cf6")
+  targetRoi   Float      @default(150)
+  createdAt   DateTime   @default(now())
+  workspace   Workspace  @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channels    Channel[]
+  creatives   Creative[]
+}
+
+model Channel {
+  id               String             @id @default(cuid())
+  workspaceId      String
+  projectId        String?
+  platform         String             // YOUTUBE_SHORTS | TIKTOK | INSTAGRAM_REELS | VK_CLIPS | SNAPCHAT_SPOTLIGHT | LIKEE | RUTUBE_SHORTS
+  externalId       String
+  handle           String
+  displayName      String
+  avatarColor      String             @default("#ec4899")
+  profileUrl       String             @default("")
+  connectionMode   String             @default("DEMO") // DEMO | OAUTH
+  status           String             @default("CONNECTED") // CONNECTED | SYNCING | TOKEN_EXPIRED | ERROR
+  accessToken      String?
+  refreshToken     String?
+  tokenExpiresAt   DateTime?
+  followers        Int                @default(0)
+  followersGrowth  Int                @default(0)
+  totalViews       Int                @default(0)
+  totalLikes       Int                @default(0)
+  totalComments    Int                @default(0)
+  totalShares      Int                @default(0)
+  totalSaves       Int                @default(0)
+  engagementRate   Float              @default(0)
+  avgCompletion    Float              @default(0)
+  adSpend          Float              @default(0)
+  adRevenue        Float              @default(0)
+  affiliateRevenue Float              @default(0)
+  linkClicks       Int                @default(0)
+  conversions      Int                @default(0)
+  lastSyncedAt     DateTime           @default(now())
+  createdAt        DateTime           @default(now())
+
+  workspace  Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project    Project?           @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  videos     Video[]
+  dailyStats ChannelDailyStat[]
+  syncLogs   SyncLog[]
+
+  @@index([workspaceId, platform])
+  @@index([projectId])
+}
+
+model Creative {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  projectId      String?
+  title          String
+  hookText       String    @default("")
+  durationSec    Int       @default(28)
+  tags           String    @default("")
+  offerName      String    @default("")
+  productionCost Float     @default(0)
+  accentColor    String    @default("#6366f1")
+  createdAt      DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  project   Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  videos    Video[]
+
+  @@index([workspaceId])
+}
+
+model Video {
+  id                 String           @id @default(cuid())
+  channelId          String
+  creativeId         String?
+  platform           String
+  externalId         String
+  title              String
+  caption            String           @default("")
+  videoUrl           String           @default("")
+  thumbnailGradient  String           @default("from-indigo-600 via-purple-600 to-pink-500")
+  publishedAt        DateTime         @default(now())
+  durationSec        Int              @default(25)
+  views              Int              @default(0)
+  uniqueViewers      Int              @default(0)
+  likes              Int              @default(0)
+  comments           Int              @default(0)
+  shares             Int              @default(0)
+  saves              Int              @default(0)
+  avgWatchTimeSec    Float            @default(0)
+  completionRate     Float            @default(0)
+  hookRate3s         Float            @default(0)
+  swipeAwayRate      Float            @default(0)
+  linkClicks         Int              @default(0)
+  conversions        Int              @default(0)
+  adRevenue          Float            @default(0)
+  affiliateRevenue   Float            @default(0)
+  spend              Float            @default(0)
+  rpm                Float            @default(0)
+  cpm                Float            @default(0)
+  viralScore         Float            @default(0)
+  isViral            Boolean          @default(false)
+  retentionCurveJson String           @default("[]")
+  trafficSourcesJson String           @default("[]")
+  audienceGeoJson    String           @default("[]")
+  createdAt          DateTime         @default(now())
+
+  channel    Channel          @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  creative   Creative?        @relation(fields: [creativeId], references: [id], onDelete: SetNull)
+  dailyStats VideoDailyStat[]
+
+  @@index([channelId])
+  @@index([creativeId])
+  @@index([platform])
+}
+
+model ChannelDailyStat {
+  id               String  @id @default(cuid())
+  channelId        String
+  date             String  // YYYY-MM-DD
+  views            Int     @default(0)
+  likes            Int     @default(0)
+  comments         Int     @default(0)
+  shares           Int     @default(0)
+  saves            Int     @default(0)
+  followersDelta   Int     @default(0)
+  followersTotal   Int     @default(0)
+  linkClicks       Int     @default(0)
+  conversions      Int     @default(0)
+  adRevenue        Float   @default(0)
+  affiliateRevenue Float   @default(0)
+  spend            Float   @default(0)
+  watchTimeHours   Float   @default(0)
+
+  channel Channel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  @@unique([channelId, date])
+  @@index([date])
+}
+
+model VideoDailyStat {
+  id          String @id @default(cuid())
+  videoId     String
+  date        String // YYYY-MM-DD
+  views       Int    @default(0)
+  likes       Int    @default(0)
+  comments    Int    @default(0)
+  shares      Int    @default(0)
+  saves       Int    @default(0)
+  linkClicks  Int    @default(0)
+  conversions Int    @default(0)
+  revenue     Float  @default(0)
+
+  video Video @relation(fields: [videoId], references: [id], onDelete: Cascade)
+
+  @@unique([videoId, date])
+  @@index([date])
+}
+
+model SyncLog {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  channelId      String?
+  platform       String
+  status         String    @default("SUCCESS")
+  recordsUpdated Int       @default(0)
+  message        String    @default("")
+  createdAt      DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  channel   Channel?  @relation(fields: [channelId], references: [id], onDelete: SetNull)
+}
