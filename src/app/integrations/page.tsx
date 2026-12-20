@@ -37,6 +37,9 @@ export default function IntegrationsPage() {
   const [displayName, setDisplayName] = useState("");
   const [projectId, setProjectId] = useState("");
   const [connecting, setConnecting] = useState(false);
+  const [liveInput, setLiveInput] = useState("");
+  const [liveProjectId, setLiveProjectId] = useState("");
+  const [liveLoading, setLiveLoading] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -52,6 +55,43 @@ export default function IntegrationsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  async function handleConnectLiveYouTube(e: React.FormEvent) {
+    e.preventDefault();
+    const inputs = liveInput
+      .split(/[\n,]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (inputs.length === 0) return;
+
+    setLiveLoading(true);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/integrations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          platform: "YOUTUBE_SHORTS",
+          mode: "LIVE",
+          inputs,
+          projectId: liveProjectId || null,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        const count = data.channels?.length || 1;
+        const warn =
+          data.errors?.length > 0 ? ` (Ошибки: ${data.errors.join("; ")})` : "";
+        setMessage(`Загружено реальных YouTube-каналов: ${count}.${warn}`);
+        setLiveInput("");
+        await load();
+      } else {
+        setMessage(data.error || "Ошибка загрузки YouTube-каналов");
+      }
+    } finally {
+      setLiveLoading(false);
+    }
+  }
 
   async function handleConnectDemo(e: React.FormEvent) {
     e.preventDefault();
@@ -126,6 +166,55 @@ export default function IntegrationsPage() {
           </button>
         </div>
       )}
+
+      {/* Live YouTube Quick Import */}
+      <form
+        onSubmit={handleConnectLiveYouTube}
+        className="mb-6 rounded-xl border border-zinc-800/80 bg-[#111113] p-5 space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold text-zinc-100">
+              Подключить реальные YouTube-каналы (Live)
+            </h2>
+            <p className="text-xs text-zinc-500">
+              Вставьте ссылки, @handle или UC-идентификаторы (по одному на строку) — подтянутся реальные подписчики, просмотры и ролики
+            </p>
+          </div>
+          <PlatformBadge platform="YOUTUBE_SHORTS" />
+        </div>
+
+        <textarea
+          rows={3}
+          value={liveInput}
+          onChange={(e) => setLiveInput(e.target.value)}
+          placeholder={"https://www.youtube.com/@chien1337\nUCEt6bJSHEEB757IFgcAbACg\nUC6PDKCZmYpCxDgVweChuQ6Q"}
+          className="w-full rounded-lg border border-zinc-800 bg-[#0a0a0b] px-3 py-2 text-xs text-white outline-none focus:border-zinc-600 font-mono"
+        />
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <select
+            value={liveProjectId}
+            onChange={(e) => setLiveProjectId(e.target.value)}
+            className="rounded-lg border border-zinc-800 bg-[#0a0a0b] px-3 py-1.5 text-xs text-zinc-200 outline-none focus:border-zinc-600"
+          >
+            <option value="">Без проекта</option>
+            {projects.map((pr) => (
+              <option key={pr.id} value={pr.id}>
+                {pr.name}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="submit"
+            disabled={liveLoading || !liveInput.trim()}
+            className="rounded-lg bg-zinc-100 px-4 py-1.5 text-xs font-medium text-zinc-950 hover:bg-white disabled:opacity-50 cursor-pointer"
+          >
+            {liveLoading ? "Загрузка с YouTube..." : "Загрузить реальную статистику"}
+          </button>
+        </div>
+      </form>
 
       {selectedPlatform && (
         <form

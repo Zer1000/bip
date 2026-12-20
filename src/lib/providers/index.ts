@@ -4,6 +4,7 @@ import {
   type PlatformKey,
   isPlatformOAuthConfigured,
 } from "@/lib/platforms";
+import { connectOrUpdateLiveYouTubeChannel } from "@/lib/providers/youtube-live";
 
 const GRADIENTS = [
   "from-violet-600 via-fuchsia-600 to-pink-500",
@@ -358,6 +359,19 @@ export async function syncChannelMetrics(channelId: string) {
   });
 
   if (!channel) throw new Error("Channel not found");
+
+  if (channel.connectionMode === "LIVE" && channel.platform === "YOUTUBE_SHORTS") {
+    const prevViews = channel.totalViews;
+    const res = await connectOrUpdateLiveYouTubeChannel({
+      workspaceId: channel.workspaceId,
+      input: channel.externalId,
+    });
+    return {
+      channel: res.channel,
+      addedViews: Math.max(0, res.totalViews - prevViews),
+      addedRevenue: 0,
+    };
+  }
 
   let addedViews = 0;
   let addedLikes = 0;

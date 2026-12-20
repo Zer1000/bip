@@ -6,6 +6,7 @@ import {
   createDemoChannelForWorkspace,
   getOAuthAuthorizationUrl,
 } from "@/lib/providers";
+import { connectOrUpdateLiveYouTubeChannel } from "@/lib/providers/youtube-live";
 
 export async function GET() {
   const ctx = await getAuthContext();
@@ -50,6 +51,50 @@ export async function POST(req: Request) {
 
   if (!PLATFORMS[platform]) {
     return NextResponse.json({ error: "Неизвестная платформа" }, { status: 400 });
+  }
+
+  if (mode === "LIVE" && platform === "YOUTUBE_SHORTS") {
+    const rawInputs: string[] = Array.isArray(body.inputs)
+      ? body.inputs.map((s: unknown) => String(s || "").trim()).filter(Boolean)
+      : [handle].filter(Boolean);
+
+    if (rawInputs.length === 0) {
+      return NextResponse.json(
+        { error: "Укажите ссылку, @handle или UC-идентификатор YouTube-канала" },
+        { status: 400 }
+      );
+    }
+
+    const added = [];
+    const errors: string[] = [];
+    for (const item of rawInputs) {
+      try {
+        const res = await connectOrUpdateLiveYouTubeChannel({
+          workspaceId: ctx.workspace.id,
+          input: item,
+          projectId,
+        });
+        added.push(res.channel);
+      } catch (err) {
+        errors.push(
+          `${item}: ${err instanceof Error ? err.message : "ошибка загрузки"}`
+        );
+      }
+    }
+
+    if (added.length === 0) {
+      return NextResponse.json(
+        { error: errors.join("; ") || "Не удалось загрузить каналы" },
+        { status: 400 }
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      channel: added[0],
+      channels: added,
+      errors,
+    });
   }
 
   if (mode === "OAUTH") {
